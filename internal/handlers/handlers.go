@@ -4,6 +4,7 @@ import (
 	"html/template"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"expense-tracker/internal/models"
 	"expense-tracker/internal/repository"
@@ -38,12 +39,10 @@ type filterData struct {
 	CategoryID int
 	DateFrom   string
 	DateTo     string
-	UserEmail  string
 }
 
 // ListExpenses — список трат текущего пользователя с фильтрами.
 func (h *Handler) ListExpenses(w http.ResponseWriter, r *http.Request) {
-	// Достаем ID пользователя из контекста (его положило туда Middleware)
 	userID, ok := r.Context().Value(UserIDKey).(int)
 	if !ok {
 		http.Redirect(w, r, "/login", http.StatusSeeOther)
@@ -54,7 +53,6 @@ func (h *Handler) ListExpenses(w http.ResponseWriter, r *http.Request) {
 	dateFrom := r.URL.Query().Get("from")
 	dateTo := r.URL.Query().Get("to")
 
-	// Передаем userID в репозиторий
 	expenses, err := h.Expenses.GetFiltered(userID, categoryID, dateFrom, dateTo)
 	if err != nil {
 		http.Error(w, "Ошибка получения трат: "+err.Error(), http.StatusInternalServerError)
@@ -84,36 +82,64 @@ func (h *Handler) ShowAddForm(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Ошибка категорий", http.StatusInternalServerError)
 		return
 	}
+	
+	// Передаем пустую структуру Expense для формы
 	data := struct {
 		Categories []models.Category
-	}{Categories: categories}
+		Expense    models.Expense
+		Error      string
+	}{
+		Categories: categories,
+		Expense:    models.Expense{},
+	}
 	templates.ExecuteTemplate(w, "add.html", data)
 }
 
-// CreateExpense — обработка формы добавления.
+// CreateExpense — обработка формы добавления (с валидацией).
 func (h *Handler) CreateExpense(w http.ResponseWriter, r *http.Request) {
 	userID, _ := r.Context().Value(UserIDKey).(int)
 	r.ParseForm()
 
-	amount, err := strconv.ParseFloat(r.FormValue("amount"), 64)
-	if err != nil {
-		http.Error(w, "Неверная сумма", http.StatusBadRequest)
-		return
-	}
+	amountStr := r.FormValue("amount")
+	description := r.FormValue("description")
+	date := r.FormValue("date")
 	categoryID, _ := strconv.Atoi(r.FormValue("category_id"))
 
+	// Собираем данные, чтобы вернуть их в форму при ошибке
+	amount, _ := strconv.ParseFloat(amountStr, 64)
 	e := models.Expense{
 		Amount:      amount,
-		Description: r.FormValue("description"),
-		Date:        r.FormValue("date"),
+		Description: description,
+		Date:        date,
 		CategoryID:  categoryID,
 	}
-	// Передаем userID
+
+	categories, _ := h.Expenses.GetAllCategories()
+	
+	data := struct {
+		Categories []models.Category
+		Expense    models.Expense
+		Error      string
+	}{
+		Categories: categories,
+		Expense:    e,
+	}
+
+	// --- ВАЛИДАЦИЯ ---
+	errMsg := validateExpense(amountStr, description, date)
+	if errMsg != "" {
+		data.Error = errMsg
+		templates.ExecuteTemplate(w, "add.html", data)
+		return
+	}
+
+	// Если всё ок — сохраняем
 	if err := h.Expenses.Create(userID, e); err != nil {
 		http.Error(w, "Ошибка сохранения: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/expenses", http.StatusSeeOther) // Лучше редиректить на /expenses, а не на /
+	
+	http.Redirect(w, r, "/expenses", http.StatusSeeOther)
 }
 
 // ShowEditForm — форма редактирования.
@@ -124,7 +150,6 @@ func (h *Handler) ShowEditForm(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Неверный id", http.StatusBadRequest)
 		return
 	}
-	// Проверяем, что трата принадлежит юзеру
 	e, err := h.Expenses.GetByID(id, userID)
 	if err != nil {
 		http.Error(w, "Трата не найдена или нет доступа", http.StatusNotFound)
@@ -138,7 +163,11 @@ func (h *Handler) ShowEditForm(w http.ResponseWriter, r *http.Request) {
 	data := struct {
 		Expense    models.Expense
 		Categories []models.Category
-	}{Expense: e, Categories: categories}
+		Error      string
+	}{
+		Expense:    e,
+		Categories: categories,
+	}
 	templates.ExecuteTemplate(w, "edit.html", data)
 }
 
@@ -147,26 +176,39 @@ func (h *Handler) UpdateExpense(w http.ResponseWriter, r *http.Request) {
 	userID, _ := r.Context().Value(UserIDKey).(int)
 	r.ParseForm()
 
-	id, err := strconv.Atoi(r.FormValue("id"))
-	if err != nil {
-		http.Error(w, "Неверный id", http.StatusBadRequest)
-		return
-	}
-	amount, err := strconv.ParseFloat(r.FormValue("amount"), 64)
-	if err != nil {
-		http.Error(w, "Неверная сумма", http.StatusBadRequest)
-		return
-	}
+	id, _ := strconv.Atoi(r.FormValue("id"))
+	amountStr := r.FormValue("amount")
+	description := r.FormValue("description")
+	date := r.FormValue("date")
 	categoryID, _ := strconv.Atoi(r.FormValue("category_id"))
 
+	amount, _ := strconv.ParseFloat(amountStr, 64)
 	e := models.Expense{
 		ID:          id,
 		Amount:      amount,
-		Description: r.FormValue("description"),
-		Date:        r.FormValue("date"),
+		Description: description,
+		Date:        date,
 		CategoryID:  categoryID,
 	}
-	// Передаем userID
+
+	categories, _ := h.Expenses.GetAllCategories()
+	data := struct {
+		Expense    models.Expense
+		Categories []models.Category
+		Error      string
+	}{
+		Expense:    e,
+		Categories: categories,
+	}
+
+	// --- ВАЛИДАЦИЯ ПРИ РЕДАКТИРОВАНИИ ---
+	errMsg := validateExpense(amountStr, description, date)
+	if errMsg != "" {
+		data.Error = errMsg
+		templates.ExecuteTemplate(w, "edit.html", data)
+		return
+	}
+
 	if err := h.Expenses.Update(e, userID); err != nil {
 		http.Error(w, "Ошибка обновления: "+err.Error(), http.StatusInternalServerError)
 		return
@@ -183,10 +225,31 @@ func (h *Handler) DeleteExpense(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Неверный id", http.StatusBadRequest)
 		return
 	}
-	// Передаем userID
 	if err := h.Expenses.Delete(id, userID); err != nil {
 		http.Error(w, "Ошибка удаления: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 	http.Redirect(w, r, "/expenses", http.StatusSeeOther)
+}
+
+// --- ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ДЛЯ 7 ЭТАПА ---
+
+// validateExpense проверяет корректность введенных данных и возвращает текст ошибки
+func validateExpense(amountStr, description, date string) string {
+	amount, err := strconv.ParseFloat(amountStr, 64)
+	if err != nil || amount <= 0 {
+		return "Сумма должна быть положительным числом"
+	}
+	if len(strings.TrimSpace(description)) < 3 {
+		return "Описание должно быть не менее 3 символов"
+	}
+	if date == "" {
+		return "Выберите дату"
+	}
+	return ""
+}
+
+// RenderError — вспомогательная функция для отображения страниц ошибок (404, 500)
+func RenderError(w http.ResponseWriter, tmplName string) {
+	templates.ExecuteTemplate(w, tmplName, nil)
 }
