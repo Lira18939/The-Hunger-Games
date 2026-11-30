@@ -1,0 +1,57 @@
+{{template "header" .}}
+<h2>Статистика расходов</h2>
+
+<div style="display: flex; gap: 50px; flex-wrap: wrap; margin-top: 20px;">
+    <div style="width: 400px;">
+        <h3>По категориям</h3>
+        <canvas id="categoryChart"></canvas>
+    </div>
+    <div style="width: 500px;">
+        <h3>По месяцам</h3>
+        <canvas id="monthChart"></canvas>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // 1. Загружаем данные по категориям
+    fetch('/api/stats/by-category')
+        .then(response => response.json())
+        .then(data => {
+            const labels = data.map(item => item.name);
+            const totals = data.map(item => item.total);
+
+            new Chart(document.getElementById('categoryChart'), {
+                type: 'pie',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: totals,
+                        backgroundColor: ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF']
+                    }]
+                }
+            });
+        });
+
+    // 2. Загружаем данные по месяцам
+    fetch('/api/stats/by-month')
+        .then(response => response.json())
+        .then(data => {
+            const labels = data.map(item => item.month);
+            const totals = data.map(item => item.total);
+
+            new Chart(document.getElementById('monthChart'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Расходы (руб.)',
+                        data: totals,
+                        backgroundColor: '#36A2EB'
+                    }]
+                }
+            });
+        });
+</script>
+
+{{template "footer" .}}

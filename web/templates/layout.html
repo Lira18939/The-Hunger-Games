@@ -4,15 +4,19 @@
 <head>
     <meta charset="UTF-8">
     <title>Учёт личных трат</title>
+    <!-- Подключаем ваши стили, если они есть -->
     <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
     <h1>Учёт личных трат</h1>
     
+    <!-- Верхнее меню -->
     <div class="nav">
         <a href="/expenses">Список трат</a> | 
         <a href="/add">Добавить трату</a> | 
+        <a href="/stats">Статистика</a> | <!-- НОВАЯ ССЫЛКА -->
         
+        <!-- Форма для выхода -->
         <form method="POST" action="/logout" style="display:inline;">
             <button type="submit" style="background:none; border:none; color:#0000EE; text-decoration:underline; cursor:pointer; padding:0; font-size: 16px; font-family: inherit;">
                 Выйти

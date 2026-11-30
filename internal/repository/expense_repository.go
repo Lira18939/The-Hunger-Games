@@ -115,3 +115,50 @@ func (r *ExpenseRepository) GetAllCategories() ([]models.Category, error) {
 	}
 	return result, rows.Err()
 }
+// GetStatsByCategory — сумма трат по категориям для конкретного пользователя
+func (r *ExpenseRepository) GetStatsByCategory(userID int) ([]models.CategoryStat, error) {
+	rows, err := r.db.Query(`
+		SELECT c.name, SUM(e.amount) 
+		FROM expenses e
+		JOIN categories c ON e.category_id = c.id
+		WHERE e.user_id = ?
+		GROUP BY c.name`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var stats []models.CategoryStat
+	for rows.Next() {
+		var s models.CategoryStat
+		if err := rows.Scan(&s.Name, &s.Total); err != nil {
+			return nil, err
+		}
+		stats = append(stats, s)
+	}
+	return stats, rows.Err()
+}
+
+// GetStatsByMonth — сумма трат по месяцам за текущий год
+func (r *ExpenseRepository) GetStatsByMonth(userID int) ([]models.MonthStat, error) {
+	rows, err := r.db.Query(`
+		SELECT strftime('%m', e.date) as month, SUM(e.amount) 
+		FROM expenses e
+		WHERE e.user_id = ?
+		GROUP BY month
+		ORDER BY month`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var stats []models.MonthStat
+	for rows.Next() {
+		var s models.MonthStat
+		if err := rows.Scan(&s.Month, &s.Total); err != nil {
+			return nil, err
+		}
+		stats = append(stats, s)
+	}
+	return stats, rows.Err()
+}
