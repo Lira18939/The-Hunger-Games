@@ -1,0 +1,15 @@
+{{define "register.html"}}
+<!DOCTYPE html>
+<html>
+<head><title>Регистрация</title></head>
+<body>
+    <h2>Регистрация</h2>
+    <form method="POST" action="/register">
+        <p>Email: <input type="email" name="email" required></p>
+        <p>Пароль (мин. 6 символов): <input type="password" name="password" required></p>
+        <button type="submit">Создать аккаунт</button>
+    </form>
+    <p>Уже есть аккаунт? <a href="/login">Войти</a></p>
+</body>
+</html>
+{{end}}
