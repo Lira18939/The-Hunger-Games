@@ -1,0 +1,124 @@
+{{template "header" .}}
+
+<h2>Статистика расходов</h2>
+<p style="color: #666;">На этой странице отображаются ваши расходы в виде наглядных графиков.</p>
+
+<div style="display: flex; flex-wrap: wrap; gap: 40px; margin-top: 20px;">
+    
+    <!-- Блок для круговой диаграммы -->
+    <div style="flex: 1; min-width: 300px; max-width: 500px; text-align: center;">
+        <h3>Расходы по категориям</h3>
+        <canvas id="categoryChart"></canvas>
+        <div id="noCategoryData" style="display: none; color: red; margin-top: 20px;">
+            У вас пока нет трат для отображения.
+        </div>
+    </div>
+
+    <!-- Блок для столбчатой диаграммы -->
+    <div style="flex: 1; min-width: 300px; max-width: 500px; text-align: center;">
+        <h3>Расходы по месяцам</h3>
+        <canvas id="monthChart"></canvas>
+        <div id="noMonthData" style="display: none; color: red; margin-top: 20px;">
+            У вас пока нет трат для отображения.
+        </div>
+    </div>
+
+</div>
+
+<!-- Подключаем Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+    // Словарь для перевода номеров месяцев в названия
+    const monthNames = {
+        "01": "Январь", "02": "Февраль", "03": "Март", "04": "Апрель",
+        "05": "Май", "06": "Июнь", "07": "Июль", "08": "Август",
+        "09": "Сентябрь", "10": "Октябрь", "11": "Ноябрь", "12": "Декабрь"
+    };
+
+    // --- 1. КРУГОВАЯ ДИАГРАММА (По категориям) ---
+    fetch('/api/stats/by-category')
+        .then(response => response.json())
+        .then(data => {
+            if (!data || data.length === 0) {
+                document.getElementById('noCategoryData').style.display = 'block';
+                return;
+            }
+
+            const labels = data.map(item => item.name);
+            const totals = data.map(item => item.total);
+
+            const ctx = document.getElementById('categoryChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut', // Тип: кольцевая диаграмма
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: totals,
+                        backgroundColor: [
+                            '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40'
+                        ],
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return context.label + ': ' + context.parsed.toFixed(2) + ' руб.';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        })
+        .catch(err => console.error("Ошибка загрузки категорий:", err));
+
+    // --- 2. СТОЛБЧАТАЯ ДИАГРАММА (По месяцам) ---
+    fetch('/api/stats/by-month')
+        .then(response => response.json())
+        .then(data => {
+            if (!data || data.length === 0) {
+                document.getElementById('noMonthData').style.display = 'block';
+                return;
+            }
+
+            // Превращаем "12" в "Декабрь"
+            const labels = data.map(item => monthNames[item.month] || item.month);
+            const totals = data.map(item => item.total);
+
+            const ctx = document.getElementById('monthChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Сумма трат (руб.)',
+                        data: totals,
+                        backgroundColor: 'rgba(54, 162, 235, 0.7)',
+                        borderColor: 'rgba(54, 162, 235, 1)',
+                        borderWidth: 1,
+                        borderRadius: 5
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        })
+        .catch(err => console.error("Ошибка загрузки месяцев:", err));
+</script>
+
+{{template "footer" .}}

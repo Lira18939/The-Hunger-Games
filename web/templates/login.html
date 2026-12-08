@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Вход</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <h2>Вход в систему</h2>
+    <form method="POST" action="/login">
+        <p>Email: <input type="email" name="email" required></p>
+        <p>Пароль: <input type="password" name="password" required></p>
+        <button type="submit">Войти</button>
+    </form>
+    <p>Нет аккаунта? <a href="/register">Зарегистрироваться</a></p>
+</body>
+</html>

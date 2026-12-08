@@ -1,0 +1,52 @@
+{{template "header" .}}
+
+<h2>Мои траты</h2>
+
+<form method="GET" action="/expenses">
+    <p>
+        Категория:
+        <select name="category">
+            <option value="0">Все</option>
+            {{range .Categories}}
+            <option value="{{.ID}}" {{if eq .ID $.CategoryID}}selected{{end}}>{{.Name}}</option>
+            {{end}}
+        </select>
+        От: <input type="date" name="from" value="{{.DateFrom}}">
+        До: <input type="date" name="to" value="{{.DateTo}}">
+        <button type="submit">Фильтр</button>
+    </p>
+</form>
+
+<!-- Кнопка Экспорта в CSV -->
+<div style="margin-bottom: 20px;">
+    <a href="/export?category={{.CategoryID}}&from={{.DateFrom}}&to={{.DateTo}}">
+        <button type="button" style="background-color: #4CAF50; color: white; border: none; padding: 8px 16px; cursor: pointer; border-radius: 4px; font-size: 14px;">
+            📥 Экспорт в CSV
+        </button>
+    </a>
+</div>
+
+<table>
+    <tr>
+        <th>ID</th><th>Сумма</th><th>Описание</th>
+        <th>Дата</th><th>Категория</th><th>Действия</th>
+    </tr>
+    {{range .Expenses}}
+    <tr>
+        <td>{{.ID}}</td>
+        <td>{{printf "%.2f" .Amount}}</td>
+        <td>{{.Description}}</td>
+        <td>{{.Date}}</td>
+        <td>{{.CategoryName}}</td>
+        <td>
+            <a href="/edit?id={{.ID}}">✏️</a>
+            <form method="POST" action="/delete" style="display:inline">
+                <input type="hidden" name="id" value="{{.ID}}">
+                <button type="submit" onclick="return confirm('Удалить?')">🗑️</button>
+            </form>
+        </td>
+    </tr>
+    {{end}}
+</table>
+
+{{template "footer" .}}
